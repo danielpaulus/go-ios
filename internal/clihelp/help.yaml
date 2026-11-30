@@ -242,7 +242,7 @@ commands:
     usage: ios runxctest [--xctestrun-file-path=<xctestrunFilePath>] [--log-output=<file>] [options]
     summary: Run XCTest from .xctestrun file.
   - path: screenshot
-    usage: ios screenshot [options] [--output=<outfile>] [--stream] [--port=<port>]
+    usage: ios screenshot [options] [--output=<outfile>] [--stream] [--port=<port>] [--host=<host>]
     summary: Capture screenshot or stream MJPEG.
   - path: sign provision appstoreconnect
     usage: ios sign provision appstoreconnect --bundleid=<bundleid> --asc-key-id=<keyid> --asc-issuer-id=<issuerid> --asc-private-key=<p8file> --p12-output=<p12file> --profile-output=<mobileprovision> [--p12password=<password>] [--bundle-name=<name>] [--profile-name=<name>] [--device-name=<name>] [options]
