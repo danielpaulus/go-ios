@@ -143,7 +143,7 @@ Usage:
   ios runtest [--bundle-id=<bundleid>] [--test-runner-bundle-id=<testrunnerbundleid>] [--xctest-config=<xctestconfig>] [--log-output=<file>] [--junit-output=<file>] [--xctest] [--test-to-run=<tests>]... [--test-to-skip=<tests>]... [--env=<e>]... [options]
   ios runwda [--bundleid=<bundleid>] [--testrunnerbundleid=<testbundleid>] [--xctestconfig=<xctestconfig>] [--log-output=<file>] [--arg=<a>]... [--env=<e>]... [options]
   ios runxctest [--xctestrun-file-path=<xctestrunFilePath>] [--log-output=<file>] [--junit-output=<file>] [options]
-  ios screenshot [options] [--output=<outfile>] [--stream] [--port=<port>]
+  ios screenshot [options] [--output=<outfile>] [--stream] [--port=<port>] [--host=<host>]
   ios sign certificate appstoreconnect --asc-key-id=<keyid> --asc-issuer-id=<issuerid> --asc-private-key=<p8file> [--p12-output=<p12file>] [--p12password=<password>] [--revoke-existing] [options]
   ios sign provision appstoreconnect --bundleid=<bundleid> --asc-key-id=<keyid> --asc-issuer-id=<issuerid> --asc-private-key=<p8file> --profile-output=<mobileprovision> [--p12-output=<p12file>] [--certificate-id=<id>] [--revoke-existing] [--p12password=<password>] [--bundle-name=<name>] [--profile-name=<name>] [--device-name=<name>] [options]
   ios sign app --path=<ipaOrAppFolder> --p12file=<p12file> --profile=<mobileprovision> [--p12password=<password>] [--output=<signedPath>] [--bundleid=<bundleid>] [--install] [options]
@@ -504,10 +504,11 @@ The commands work as following:
                                                                     If you provide '-' as log output, it prints resuts to stdout.
                                                                     With --junit-output the test results are additionally written to the given file as JUnit XML.
 
-    ios screenshot [options] [--output=<outfile>] [--stream] [--port=<port>]
+    ios screenshot [options] [--output=<outfile>] [--stream] [--port=<port>] [--host=<host>]
                                                                     Takes a screenshot and writes it to the current dir or to <outfile>
                                                                     If --stream is supplied it starts an mjpeg server at 0.0.0.0:3333.
-                                                                    Use --port to set another port.
+                                                                    Use --port to set another port, and --host to bind another address,
+                                                                    for example --host=127.0.0.1 to keep the stream on this machine.
 
     ios sign provision appstoreconnect --bundleid=<bundleid> --asc-key-id=<keyid> --asc-issuer-id=<issuerid> --asc-private-key=<p8file> --p12-output=<p12file> --profile-output=<mobileprovision>
                                                                     Creates an iOS development signing certificate, P12, and provisioning profile through App Store Connect.

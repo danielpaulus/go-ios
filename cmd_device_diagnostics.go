@@ -35,12 +35,13 @@ func runInfoCommand(ctx commandContext) {
 func runScreenshotCommand(ctx commandContext) {
 	stream, _ := ctx.Args.Bool("--stream")
 	port, _ := ctx.Args.String("--port")
+	host, _ := ctx.Args.String("--host")
 	path, _ := ctx.Args.String("--output")
 	if stream {
 		if port == "" {
 			port = "3333"
 		}
-		err := instruments.StartMJPEGStreamingServer(ctx.Device, port)
+		err := instruments.StartMJPEGStreamingServer(ctx.Device, host, port)
 		exitIfError("failed starting mjpeg", err)
 		return
 	}
