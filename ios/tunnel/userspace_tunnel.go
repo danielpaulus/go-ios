@@ -40,6 +40,9 @@ func createIoCloser(rw1, rw2 io.ReadWriteCloser) ioResourceCloser {
 	}
 }
 
+// tunnelNICID is the ID of the single NIC in a tunnel's network stack.
+const tunnelNICID tcpip.NICID = 1
+
 // UserSpaceTUNInterface uses gVisor's netstack to create a userspace virtual network interface.
 // You can use it to connect local tcp connections to remote adresses on the network.
 // Set it up with the Init method and provide a io.ReadWriter to a IP/TUN compatible device.
@@ -162,7 +165,10 @@ func (iface *UserSpaceTUNInterface) Init(mtu uint32, connToTUNIface io.ReadWrite
 	iface.endpoint = rwcEP
 	var linkEP stack.LinkEndpoint = rwcEP
 
-	nicID := tcpip.NICID(iface.networkStack.UniqueID())
+	// The stack was created above for this tunnel alone, so its only NIC can
+	// take a fixed ID. (stack.Stack.UniqueID, used here before, was removed
+	// from newer gvisor releases.)
+	nicID := tunnelNICID
 	iface.nicID = nicID
 	if iface.EnableSniffer {
 		linkEP = sniffer.New(linkEP)
