@@ -41,7 +41,7 @@ func createIoCloser(rw1, rw2 io.ReadWriteCloser) ioResourceCloser {
 }
 
 // UserSpaceTUNInterface uses gVisor's netstack to create a userspace virtual network interface.
-// You can use it to connect local tcp connections to remote adresses on the network.
+// You can use it to connect local tcp connections to remote addresses on the network.
 // Set it up with the Init method and provide a io.ReadWriter to a IP/TUN compatible device.
 // If EnableSniffer, raw TCP packets will be dumped to the console.
 type UserSpaceTUNInterface struct {
