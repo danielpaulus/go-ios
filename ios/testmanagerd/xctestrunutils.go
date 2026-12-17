@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/danielpaulus/go-ios/ios"
@@ -88,6 +89,45 @@ func parseFile(filePath string) ([]testConfiguration, error) {
 	}
 	defer file.Close()
 	return decode(file)
+}
+
+func parseSelectedConfigurations(filePath string, options XCTestRunOptions) ([]testConfiguration, error) {
+	configurations, err := parseFile(filePath)
+	if err != nil {
+		return nil, err
+	}
+	return selectConfigurations(configurations, options)
+}
+
+func selectConfigurations(configurations []testConfiguration, options XCTestRunOptions) ([]testConfiguration, error) {
+	noOptions := len(options.OnlyTestConfigurations) == 0 && len(options.SkipTestConfigurations) == 0
+	formatVersion1 := len(configurations) == 1 && configurations[0].Name == ""
+	if noOptions || formatVersion1 {
+		return configurations, nil
+	}
+
+	var names []string
+	for _, configuration := range configurations {
+		names = append(names, configuration.Name)
+	}
+	for _, name := range options.OnlyTestConfigurations {
+		if !slices.Contains(names, name) {
+			return nil, fmt.Errorf("test configuration %q isn't defined in the xctestrun file, it defines: %s", name, strings.Join(names, ", "))
+		}
+	}
+
+	var selected []testConfiguration
+	for _, configuration := range configurations {
+		wanted := len(options.OnlyTestConfigurations) == 0 || slices.Contains(options.OnlyTestConfigurations, configuration.Name)
+		skipped := slices.Contains(options.SkipTestConfigurations, configuration.Name)
+		if wanted && !skipped {
+			selected = append(selected, configuration)
+		}
+	}
+	if len(selected) == 0 {
+		return nil, fmt.Errorf("there are no test configurations left to run")
+	}
+	return selected, nil
 }
 
 // decode decodes the binary xctestrun content into the xCTestRunData struct
