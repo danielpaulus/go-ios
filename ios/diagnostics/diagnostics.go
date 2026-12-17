@@ -49,21 +49,21 @@ func Shutdown(device ios.DeviceEntry) error {
 func (diagnosticsConn *Connection) Battery() (IORegistry, error) {
 	req := newIORegistryRequest()
 	req.addClass("IOPMPowerSource")
+	response, err := diagnosticsConn.ioregistry(req)
+	if err != nil {
+		return IORegistry{}, err
+	}
+	battery := batteryFromBytes(response)
 
-	reader := diagnosticsConn.deviceConn.Reader()
-	encoded, err := req.encoded()
+	// Newer devices keep some of the stats, like the temperature, in a separate entry for the pack.
+	req = newIORegistryRequest()
+	req.addClass("AppleSmartBatteryPack")
+	response, err = diagnosticsConn.ioregistry(req)
 	if err != nil {
 		return IORegistry{}, err
 	}
-	err = diagnosticsConn.deviceConn.Send(encoded)
-	if err != nil {
-		return IORegistry{}, err
-	}
-	response, err := diagnosticsConn.plistCodec.Decode(reader)
-	if err != nil {
-		return IORegistry{}, err
-	}
-	return diagnosticsfromBytes(response).Diagnostics.IORegistry, nil
+	battery.fillFrom(batteryFromBytes(response))
+	return battery, nil
 }
 
 func (diagnosticsConn *Connection) Reboot() error {

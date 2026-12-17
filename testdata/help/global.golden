@@ -73,6 +73,7 @@ Commands:
   mobilegestalt                   Query mobilegestalt keys.
   ostrace                         Stream os_trace_relay logs.
   pair                            Pair host with device.
+  parts                           Part serial numbers and self-checks.
   pcap                            Capture network packets.
   prepare                         Prepare device for automation.
   prepare cloudconfig             Print cloud configuration.

@@ -54,6 +54,7 @@ var deviceCommands = []command{
 	commandByBool("pair", runPairCommand),
 	commandByBool("readpair", runReadPairCommand),
 	commandByBool("batteryregistry", runBatteryRegistryCommand),
+	commandByBool("parts", runPartsCommand),
 	commandByBool("reboot", runRebootCommand),
 	commandByBool("shutdown", runShutdownCommand),
 	commandByBool("diskspace", runDiskspaceCommand),
