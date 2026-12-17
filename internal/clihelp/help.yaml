@@ -88,7 +88,7 @@ commands:
     usage: ios dproxy [--binary] [--mode=<all(default)|usbmuxd|utun>] [--iface=<iface>] [options]
     summary: Start debug proxy.
   - path: erase
-    usage: ios erase [--force] [options]
+    usage: ios erase [--force] [--delete-esim] [--skip-proximity-setup] [options]
     summary: Erase device.
   - path: file ls
     usage: ios file ls [--app=<bundleID> | --app-group=<groupID> | --crash | --temp] [--path=<path>] [options]

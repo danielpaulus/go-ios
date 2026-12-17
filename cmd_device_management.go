@@ -41,7 +41,12 @@ func runEraseCommand(ctx commandContext) {
 		}
 	}
 
-	exitIfError("failed erasing", mcinstall.Erase(ctx.Device))
+	deleteESIM, _ := ctx.Args.Bool("--delete-esim")
+	skipProximitySetup, _ := ctx.Args.Bool("--skip-proximity-setup")
+	exitIfError("failed erasing", mcinstall.EraseWithOptions(ctx.Device, mcinstall.EraseOptions{
+		DeleteDataPlan:     deleteESIM,
+		SkipProximitySetup: skipProximitySetup,
+	}))
 	fmt.Print(convertToJSONString("ok"))
 }
 
