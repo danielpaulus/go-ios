@@ -347,7 +347,7 @@ func TestSelectConfigurations(t *testing.T) {
 		{name: "skip unknown is ignored", file: "testdata/format_version_2_multiple.xctestrun", options: skip("Nope"), expected: []string{"TestCounterApp_1", "TestDuplicateApp_2"}},
 		{name: "skip all fails", file: "testdata/format_version_2_multiple.xctestrun", options: skip("TestCounterApp_1", "TestDuplicateApp_2"), err: "there are no test configurations left to run"},
 		{name: "only and skip different names", file: "testdata/format_version_2_multiple.xctestrun", options: both("TestCounterApp_1", "TestDuplicateApp_2"), expected: []string{"TestCounterApp_1"}},
-		{name: "only and skip same name, skip wins", file: "testdata/format_version_2_multiple.xctestrun", options: both("TestCounterApp_1", "TestCounterApp_1"), err: "there are no test configurations left to run"},
+		{name: "only and skip same name, only wins", file: "testdata/format_version_2_multiple.xctestrun", options: both("TestCounterApp_1", "TestCounterApp_1"), expected: []string{"TestCounterApp_1"}},
 		{name: "format version 1 ignores the options", file: "testdata/format_version_1.xctestrun", options: both("Nope", "Nope"), expected: []string{""}},
 	}
 	for _, test := range tests {

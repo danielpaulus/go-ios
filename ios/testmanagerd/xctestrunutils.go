@@ -119,7 +119,7 @@ func selectConfigurations(configurations []testConfiguration, options XCTestRunO
 	var selected []testConfiguration
 	for _, configuration := range configurations {
 		wanted := len(options.OnlyTestConfigurations) == 0 || slices.Contains(options.OnlyTestConfigurations, configuration.Name)
-		skipped := slices.Contains(options.SkipTestConfigurations, configuration.Name)
+		skipped := len(options.OnlyTestConfigurations) == 0 && slices.Contains(options.SkipTestConfigurations, configuration.Name)
 		if wanted && !skipped {
 			selected = append(selected, configuration)
 		}

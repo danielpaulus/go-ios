@@ -503,7 +503,7 @@ The commands work as following:
                                                                     The --xctestrun-file-path specifies the path to the .xctestrun file to configure the test execution.
                                                                     If you provide '-' as log output, it prints resuts to stdout.
                                                                     With --junit-output the test results are additionally written to the given file as JUnit XML.
-                                                                    --only-test-configuration and --skip-test-configuration select test configurations of a format version 2 file by name, like xcodebuild; repeat the flag for several names.
+                                                                    --only-test-configuration and --skip-test-configuration select test configurations of a format version 2 file by name, like xcodebuild: repeat the flag for several names, --only-test-configuration has precedence over --skip-test-configuration.
 
     ios screenshot [options] [--output=<outfile>] [--stream] [--port=<port>]
                                                                     Takes a screenshot and writes it to the current dir or to <outfile>
