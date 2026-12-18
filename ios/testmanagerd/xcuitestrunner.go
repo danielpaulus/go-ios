@@ -289,8 +289,18 @@ type TestConfig struct {
 	Listener *TestListener
 }
 
+// XCTestRunOptions names the test configurations of an xctestrun file to run or to skip.
+type XCTestRunOptions struct {
+	OnlyTestConfigurations []string
+	SkipTestConfigurations []string
+}
+
 func StartXCTestWithConfig(ctx context.Context, xctestrunFilePath string, device ios.DeviceEntry, listener *TestListener) ([]TestSuite, error) {
-	xctestConfigurations, err := parseFile(xctestrunFilePath)
+	return StartXCTestWithOptions(ctx, xctestrunFilePath, device, listener, XCTestRunOptions{})
+}
+
+func StartXCTestWithOptions(ctx context.Context, xctestrunFilePath string, device ios.DeviceEntry, listener *TestListener, options XCTestRunOptions) ([]TestSuite, error) {
+	xctestConfigurations, err := parseSelectedConfigurations(xctestrunFilePath, options)
 	if err != nil {
 		return nil, fmt.Errorf("error parsing xctestrun file: %w", err)
 	}

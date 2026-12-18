@@ -99,16 +99,17 @@ func runXCTestCommand(ctx commandContext) {
 		listener = testmanagerd.NewTestListener(io.Discard, io.Discard, os.TempDir())
 	}
 
-	testResults, err := testmanagerd.StartXCTestWithConfig(context.TODO(), xctestrunFilePath, ctx.Device, listener)
-	if err != nil {
-		slog.Info("Failed running Xctest", "error", err)
+	options := testmanagerd.XCTestRunOptions{
+		OnlyTestConfigurations: ctx.Args["--only-test-configuration"].([]string),
+		SkipTestConfigurations: ctx.Args["--skip-test-configuration"].([]string),
 	}
-
+	testResults, err := testmanagerd.StartXCTestWithOptions(context.TODO(), xctestrunFilePath, ctx.Device, listener, options)
 	fmt.Println(convertToJSONString(testResults))
 
 	if junitOutput, junitOutputErr := ctx.Args.String("--junit-output"); junitOutputErr == nil {
 		writeJUnitReport(junitOutput, testResults)
 	}
+	exitIfError("Failed running Xctest", err)
 }
 
 func runWDACommand(ctx commandContext) {

@@ -142,7 +142,7 @@ Usage:
   ios rsd ls [options]
   ios runtest [--bundle-id=<bundleid>] [--test-runner-bundle-id=<testrunnerbundleid>] [--xctest-config=<xctestconfig>] [--log-output=<file>] [--junit-output=<file>] [--xctest] [--test-to-run=<tests>]... [--test-to-skip=<tests>]... [--env=<e>]... [options]
   ios runwda [--bundleid=<bundleid>] [--testrunnerbundleid=<testbundleid>] [--xctestconfig=<xctestconfig>] [--log-output=<file>] [--arg=<a>]... [--env=<e>]... [options]
-  ios runxctest [--xctestrun-file-path=<xctestrunFilePath>] [--log-output=<file>] [--junit-output=<file>] [options]
+  ios runxctest [--xctestrun-file-path=<xctestrunFilePath>] [--log-output=<file>] [--junit-output=<file>] [--only-test-configuration=<name>]... [--skip-test-configuration=<name>]... [options]
   ios screenshot [options] [--output=<outfile>] [--stream] [--port=<port>]
   ios sign certificate appstoreconnect --asc-key-id=<keyid> --asc-issuer-id=<issuerid> --asc-private-key=<p8file> [--p12-output=<p12file>] [--p12password=<password>] [--revoke-existing] [options]
   ios sign provision appstoreconnect --bundleid=<bundleid> --asc-key-id=<keyid> --asc-issuer-id=<issuerid> --asc-private-key=<p8file> --profile-output=<mobileprovision> [--p12-output=<p12file>] [--certificate-id=<id>] [--revoke-existing] [--p12password=<password>] [--bundle-name=<name>] [--profile-name=<name>] [--device-name=<name>] [options]
@@ -498,11 +498,12 @@ The commands work as following:
                                                                     Runs WebDriverAgents
                                                                     Specify runtime args and env vars like --env ENV_1=something --env ENV_2=else  and --arg ARG1 --arg ARG2
 
-    ios runxctest [--xctestrun-file-path=<xctestrunFilePath>]  [--log-output=<file>] [--junit-output=<file>] [options]
+    ios runxctest [--xctestrun-file-path=<xctestrunFilePath>]  [--log-output=<file>] [--junit-output=<file>] [--only-test-configuration=<name>]... [--skip-test-configuration=<name>]... [options]
                                                                     Run a XCTest.
                                                                     The --xctestrun-file-path specifies the path to the .xctestrun file to configure the test execution.
                                                                     If you provide '-' as log output, it prints resuts to stdout.
                                                                     With --junit-output the test results are additionally written to the given file as JUnit XML.
+                                                                    --only-test-configuration and --skip-test-configuration select test configurations of a format version 2 file by name, like xcodebuild; repeat the flag for several names.
 
     ios screenshot [options] [--output=<outfile>] [--stream] [--port=<port>]
                                                                     Takes a screenshot and writes it to the current dir or to <outfile>
