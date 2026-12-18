@@ -88,7 +88,7 @@ Usage:
   ios diagnostics list [options]
   ios diskspace [options]
   ios dproxy [--binary] [--mode=<all(default)|usbmuxd|utun>] [--iface=<iface>] [options]
-  ios erase [--force] [options]
+  ios erase [--force] [--delete-esim] [--skip-proximity-setup] [options]
   ios file ls [--app=<bundleID> | --app-group=<groupID> | --crash | --temp] [--path=<path>] [options]
   ios file pull [--app=<bundleID> | --app-group=<groupID> | --crash | --temp] --remote=<remotePath> --local=<localPath> [options]
   ios file push [--app=<bundleID> | --app-group=<groupID> | --crash | --temp] --local=<localPath> --remote=<remotePath> [options]
@@ -284,7 +284,10 @@ The commands work as following:
                                                                   to stop usbmuxd and load to start it again should the proxy mess up things.
                                                                   The --binary flag will dump everything in raw binary without any decoding.
 
-    ios erase [--force] [options]                                 Erase the device. It will prompt you to input y+Enter unless --force is specified.
+    ios erase [--force] [--delete-esim] [--skip-proximity-setup] [options]
+                                                                  Erase the device. It will prompt you to input y+Enter unless --force is specified.
+                                                                  The eSIM is kept unless --delete-esim is specified.
+                                                                  Use --skip-proximity-setup to skip the offer to set up from a nearby device.
 
     ios file ls [--app=<bundleID> | --app-group=<groupID> | --crash | --temp] [--path=<path>] [options]
                                                                   List files using RemoteXPC (iOS 17+). Requires tunnel.

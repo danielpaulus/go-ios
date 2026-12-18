@@ -180,3 +180,14 @@ func TestNeedsAutomaticTunnelInfo(t *testing.T) {
 		})
 	}
 }
+
+func TestEraseFlags(t *testing.T) {
+	args := parseCLIArgs(t, "erase", "--force")
+	if boolArg(args, "--delete-esim") || boolArg(args, "--skip-proximity-setup") {
+		t.Fatal("erase options are on without their flags")
+	}
+	args = parseCLIArgs(t, "erase", "--skip-proximity-setup", "--delete-esim", "--udid=x")
+	if !boolArg(args, "--delete-esim") || !boolArg(args, "--skip-proximity-setup") {
+		t.Fatal("erase options are off with their flags")
+	}
+}
