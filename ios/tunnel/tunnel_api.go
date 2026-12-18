@@ -440,8 +440,15 @@ func (m *TunnelManager) UpdateTunnels(ctx context.Context) error {
 		if m.udidFilter != "" && udid != m.udidFilter {
 			continue
 		}
-		if _, exists := localTunnels[udid]; exists {
-			continue
+		if tun, exists := localTunnels[udid]; exists {
+			if !tun.stopped() {
+				continue
+			}
+			golog.Info("tunnel stopped, starting a new one", "module", logModule, "udid", udid)
+			m.mux.Lock()
+			delete(m.tunnels, udid)
+			m.mux.Unlock()
+			delete(localTunnels, udid)
 		}
 		// Skip network devices (they can't tunnel) and devices still inside their
 		// failure backoff window. Either way, attempting a tunnel here would open
@@ -617,7 +624,8 @@ func (m *TunnelManager) announceHost(ctx context.Context, t Tunnel, device ios.D
 func (m *TunnelManager) ListTunnels() ([]Tunnel, error) {
 	m.mux.Lock()
 	defer m.mux.Unlock()
-	return maps.Values(m.tunnels), nil
+	// A stopped tunnel stays in m.tunnels until UpdateTunnels replaces it, but is not handed out.
+	return slices.DeleteFunc(maps.Values(m.tunnels), Tunnel.stopped), nil
 }
 
 func (m *TunnelManager) FindTunnel(udid string) (Tunnel, error) {

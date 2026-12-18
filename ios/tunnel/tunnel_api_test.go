@@ -205,6 +205,58 @@ func TestTunnelManagerConcurrentAccess(t *testing.T) {
 	}
 }
 
+func TestListTunnelsSkipsStoppedTunnel(t *testing.T) {
+	done := make(chan struct{})
+	tm := tunnelManagerWithTunnels(map[string]Tunnel{
+		"serial-a": {Udid: "serial-a", closer: func() error { return nil }, done: done},
+		"serial-b": {Udid: "serial-b", closer: func() error { return nil }},
+	})
+	if tunnels, _ := tm.ListTunnels(); len(tunnels) != 2 {
+		t.Fatalf("listed %d tunnels before serial-a stopped, want 2", len(tunnels))
+	}
+
+	close(done)
+
+	tunnels, err := tm.ListTunnels()
+	if err != nil {
+		t.Fatalf("ListTunnels: %v", err)
+	}
+	if len(tunnels) != 1 || tunnels[0].Udid != "serial-b" {
+		t.Fatalf("ListTunnels = %+v, want only serial-b", tunnels)
+	}
+	if tun, _ := tm.FindTunnel("serial-a"); tun.Udid != "" {
+		t.Fatalf("FindTunnel returned the stopped tunnel %+v", tun)
+	}
+}
+
+// A tunnel that stopped on its own while its device stays connected is dropped
+// and a new one is started in the same pass. There is no real backend on CI, so
+// that start fails and is recorded in failedDevices, which proves it was tried.
+func TestUpdateTunnelsReplacesStoppedTunnel(t *testing.T) {
+	tm := leakTestManager(devEntry("usb-1", "USB"), devEntry("usb-2", "USB"))
+	done := make(chan struct{})
+	close(done)
+	tm.tunnels["usb-1"] = Tunnel{Udid: "usb-1", closer: func() error { return nil }, done: done}
+	tm.tunnels["usb-2"] = Tunnel{Udid: "usb-2", closer: func() error { return nil }}
+
+	if err := tm.UpdateTunnels(context.Background()); err != nil {
+		t.Fatalf("UpdateTunnels: %v", err)
+	}
+
+	if _, exists := tm.tunnels["usb-1"]; exists {
+		t.Fatal("stopped usb-1 tunnel was not dropped")
+	}
+	if got, ok := tm.failedDevices["usb-1"]; !ok || got.failCount != 1 {
+		t.Fatalf("no new tunnel was started for usb-1, failedDevices entry ok=%v %+v", ok, got)
+	}
+	if _, exists := tm.tunnels["usb-2"]; !exists {
+		t.Fatal("running usb-2 tunnel was dropped")
+	}
+	if _, ok := tm.failedDevices["usb-2"]; ok {
+		t.Fatal("running usb-2 tunnel was restarted")
+	}
+}
+
 func tunnelManagerWithTunnels(tunnels map[string]Tunnel) *TunnelManager {
 	if tunnels == nil {
 		tunnels = map[string]Tunnel{}
