@@ -221,11 +221,11 @@ func connectToUserspaceTunnelLockdown(ctx context.Context, device ios.DeviceEntr
 		return Tunnel{}, fmt.Errorf("could not setup listener. %w", err)
 	}
 
-	go listenToConns(iface, listener)
+	statsDone := make(chan struct{})
+	go listenToConns(iface, listener, newRsdGate(tunnelInfo.ServerRSDPort, rsdGateHoldCap, statsDone))
 
 	var closeOnce sync.Once
 	var explicitClose atomic.Bool
-	statsDone := make(chan struct{})
 	doClose := func() error {
 		var err error
 		closeOnce.Do(func() {
@@ -309,7 +309,7 @@ func logUserspaceTunnelStats(iface UserSpaceTUNInterface, udid string, statsDone
 	}
 }
 
-func listenToConns(iface UserSpaceTUNInterface, listener net.Listener) error {
+func listenToConns(iface UserSpaceTUNInterface, listener net.Listener, gate *rsdGate) error {
 	defer func() {
 		golog.Info("Stopped listening for connections", "module", logModule)
 	}()
@@ -322,7 +322,7 @@ func listenToConns(iface UserSpaceTUNInterface, listener net.Listener) error {
 			// they must never tear down the accept loop.
 			return err
 		}
-		go handleUserspaceConn(iface, client)
+		go handleUserspaceConn(iface, client, gate)
 	}
 }
 
@@ -332,7 +332,8 @@ func listenToConns(iface UserSpaceTUNInterface, listener net.Listener) error {
 // read here, off the accept loop, with io.ReadFull so that (a) a slow or stalled
 // client cannot block other connections from being accepted, and (b) a TCP
 // segment boundary inside the preamble cannot misroute the connection.
-func handleUserspaceConn(iface UserSpaceTUNInterface, client net.Conn) {
+// Connections to the RSD port wait for their turn at the gate.
+func handleUserspaceConn(iface UserSpaceTUNInterface, client net.Conn, gate *rsdGate) {
 	golog.Info("Received connection request", "module", logModule, "from", client.RemoteAddr(), "to", client.LocalAddr())
 
 	preamble := make([]byte, 20)
@@ -345,7 +346,58 @@ func handleUserspaceConn(iface UserSpaceTUNInterface, client net.Conn) {
 	port := binary.LittleEndian.Uint32(preamble[16:20])
 	golog.Info("Received connection request to device", "module", logModule, "ip", remoteAddr, "port", port)
 
+	leave, ok := gate.enter(port)
+	if !ok {
+		golog.Debug("tunnel closed while the RSD connection waited for its turn", "module", logModule, "port", port)
+		client.Close()
+		return
+	}
+	defer leave()
 	if err := iface.TunnelRWCThroughInterface(0, remoteAddr, uint16(port), client); err != nil {
 		golog.Error("userspace tunnel connection failed", "module", logModule, "ip", remoteAddr, "port", port, "error", err)
 	}
+}
+
+// rsdGateHoldCap bounds how long one RSD connection keeps the gate; a handshake takes about 10-20 ms.
+const rsdGateHoldCap = 2 * time.Second
+
+// rsdGate lets one connection at a time through to a tunnel's RSD port: the device's remoted
+// resets a client whose RSD handshake overlaps another one on the same tunnel, and sometimes
+// closes the whole tunnel with it.
+type rsdGate struct {
+	rsdPort uint64
+	holdCap time.Duration
+	slot    chan struct{}
+	closed  <-chan struct{}
+}
+
+func newRsdGate(rsdPort uint64, holdCap time.Duration, closed <-chan struct{}) *rsdGate {
+	return &rsdGate{rsdPort: rsdPort, holdCap: holdCap, slot: make(chan struct{}, 1), closed: closed}
+}
+
+// enter waits for the turn of a connection to port and returns the func that ends it. Only the
+// RSD port waits, and a turn ends by itself after holdCap. It returns false if the tunnel closed first.
+func (g *rsdGate) enter(port uint32) (func(), bool) {
+	if uint64(port) != g.rsdPort {
+		return func() {}, true
+	}
+	select {
+	case g.slot <- struct{}{}:
+	case <-g.closed:
+		return nil, false
+	}
+	var once sync.Once
+	leave := func(capped bool) {
+		once.Do(func() {
+			if capped {
+				golog.Info("RSD connection still open after the hold cap, letting the next one through", "module", logModule, "rsdPort", g.rsdPort)
+			}
+			<-g.slot
+		})
+	}
+	timer := time.AfterFunc(g.holdCap, func() { leave(true) })
+	return func() {
+		timer.Stop()
+		leave(false)
+	}, true
 }
