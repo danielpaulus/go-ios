@@ -59,6 +59,16 @@ func runBatteryRegistryCommand(ctx commandContext) {
 	printBatteryRegistry(ctx.Device)
 }
 
+func runPartsCommand(ctx commandContext) {
+	conn, err := diagnostics.New(ctx.Device)
+	exitIfError("failed to connect to diagnostics service", err)
+	defer conn.Close()
+
+	parts, err := conn.Parts()
+	exitIfError("failed to read parts", err)
+	fmt.Println(convertToJSONString(parts))
+}
+
 func runDiskspaceCommand(ctx commandContext) {
 	afcService, err := afc.New(ctx.Device)
 	exitIfError("connect afc service failed", err)
