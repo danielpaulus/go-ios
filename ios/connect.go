@@ -242,15 +242,18 @@ func ConnectLockdownWithSession(device DeviceEntry) (*LockDownConnection, error)
 
 	pairRecord, err := muxConnection.ReadPair(device.Properties.SerialNumber)
 	if err != nil {
+		muxConnection.Close()
 		return nil, fmt.Errorf("could not retrieve PairRecord with error: %v", err)
 	}
 
 	lockdownConnection, err := muxConnection.ConnectLockdown(device.DeviceID)
 	if err != nil {
+		muxConnection.Close()
 		return nil, fmt.Errorf("Lockdown connection failed with: %v", err)
 	}
 	resp, err := lockdownConnection.StartSession(pairRecord)
 	if err != nil {
+		muxConnection.Close()
 		return nil, fmt.Errorf("StartSession failed: %+v error: %v", resp, err)
 	}
 	return lockdownConnection, nil

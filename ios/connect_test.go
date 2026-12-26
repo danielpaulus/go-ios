@@ -2,6 +2,8 @@ package ios
 
 import (
 	"errors"
+	"io"
+	"net"
 	"testing"
 	"time"
 
@@ -80,4 +82,113 @@ func TestDialTunnelTCPWithTimeoutFailsFast(t *testing.T) {
 		// exercise the timeout classification, only the fast failure above.
 		t.Skipf("environment did not blackhole 192.0.2.1, got: %v", err)
 	}
+}
+
+// ConnectLockdownWithSession returns no connection when it fails, so it has to close the usbmuxd
+// socket itself (issue #880).
+func TestConnectLockdownWithSessionClosesSocketOnError(t *testing.T) {
+	pairRecord := PairRecordData{PairRecordData: ToPlistBytes(PairRecord{HostID: "host"})}
+
+	tests := []struct {
+		name            string
+		pairReply       interface{}
+		connectReply    interface{}
+		sessionReply    interface{}
+		wantErrContains string
+	}{
+		{
+			name:            "pair record is missing",
+			pairReply:       MuxResponse{MessageType: "Result", Number: 2},
+			wantErrContains: "could not retrieve PairRecord",
+		},
+		{
+			name:            "connect is refused",
+			pairReply:       pairRecord,
+			connectReply:    MuxResponse{MessageType: "Result", Number: 3},
+			wantErrContains: "Failed connecting to Lockdown with error code:3",
+		},
+		{
+			name:            "session is rejected",
+			pairReply:       pairRecord,
+			connectReply:    MuxResponse{MessageType: "Result", Number: 0},
+			sessionReply:    StartSessionResponse{Request: "StartSession", Error: "InvalidHostID"},
+			wantErrContains: "InvalidHostID",
+		},
+		{
+			name:            "session TLS cannot be enabled",
+			pairReply:       pairRecord,
+			connectReply:    MuxResponse{MessageType: "Result", Number: 0},
+			sessionReply:    StartSessionResponse{Request: "StartSession", SessionID: "session", EnableSessionSSL: true},
+			wantErrContains: "StartSession failed",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			serverConn := fakeUsbmuxd(t, tt.pairReply, tt.connectReply, tt.sessionReply)
+
+			_, err := ConnectLockdownWithSession(DeviceEntry{DeviceID: 1})
+			require.ErrorContains(t, err, tt.wantErrContains)
+
+			_, err = (<-serverConn).Read(make([]byte, 1))
+			assert.Equal(t, io.EOF, err, "usbmuxd socket was not closed")
+		})
+	}
+}
+
+func TestConnectLockdownWithSessionKeepsSocketOpenOnSuccess(t *testing.T) {
+	serverConn := fakeUsbmuxd(t,
+		PairRecordData{PairRecordData: ToPlistBytes(PairRecord{HostID: "host"})},
+		MuxResponse{MessageType: "Result", Number: 0},
+		StartSessionResponse{Request: "StartSession"},
+	)
+
+	lockdown, err := ConnectLockdownWithSession(DeviceEntry{DeviceID: 1})
+	require.NoError(t, err)
+	defer lockdown.Close()
+
+	require.NoError(t, lockdown.Send(map[string]string{"Request": "QueryType"}))
+	msg, err := NewPlistCodec().Decode(<-serverConn)
+	require.NoError(t, err)
+	assert.Contains(t, string(msg), "QueryType")
+}
+
+// fakeUsbmuxd makes go-ios connect to a local usbmuxd stand-in. It answers one ReadPairRecord, Connect
+// and StartSession request with the given replies, stopping at the first nil reply, and then hands over
+// its side of the connection with a read deadline set.
+func fakeUsbmuxd(t *testing.T, pairReply, connectReply, sessionReply interface{}) <-chan net.Conn {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	t.Cleanup(func() { listener.Close() })
+	t.Setenv("USBMUXD_SOCKET_ADDRESS", "tcp://"+listener.Addr().String())
+
+	result := make(chan net.Conn, 1)
+	go func() {
+		defer close(result)
+		conn, err := listener.Accept()
+		if !assert.NoError(t, err) {
+			return
+		}
+		t.Cleanup(func() { conn.Close() })
+		assert.NoError(t, conn.SetDeadline(time.Now().Add(5*time.Second)))
+
+		deviceConn := NewDeviceConnectionWithConn(conn)
+		mux := NewUsbMuxConnection(deviceConn)
+		for _, reply := range []interface{}{pairReply, connectReply} {
+			if reply == nil {
+				break
+			}
+			_, err := mux.ReadMessage()
+			assert.NoError(t, err)
+			assert.NoError(t, mux.Send(reply))
+		}
+		if sessionReply != nil {
+			lockdown := NewLockDownConnection(deviceConn)
+			_, err := lockdown.ReadMessage()
+			assert.NoError(t, err)
+			assert.NoError(t, lockdown.Send(sessionReply))
+		}
+		result <- conn
+	}()
+	return result
 }
