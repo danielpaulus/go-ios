@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"strconv"
 	"sync"
 
 	"github.com/danielpaulus/go-ios/ios"
@@ -24,17 +25,26 @@ type ConnListener struct {
 	quit     chan interface{}
 }
 
-// Forward forwards every connection made to the hostPort to whatever service runs inside an app on the device on phonePort.
+// Forward forwards every connection made to hostPort on all interfaces (0.0.0.0) to whatever service runs inside an app on the device on phonePort.
 // Port values must be between 1 and 65535.
 func Forward(device ios.DeviceEntry, hostPort uint16, phonePort uint16) (*ConnListener, error) {
+	return ForwardWithAddress(device, "0.0.0.0", hostPort, phonePort)
+}
+
+// ForwardWithAddress forwards every connection made to listenAddr:hostPort to whatever service runs inside an app on the device on phonePort.
+// An empty listenAddr defaults to "0.0.0.0". Port values must be between 1 and 65535.
+func ForwardWithAddress(device ios.DeviceEntry, listenAddr string, hostPort uint16, phonePort uint16) (*ConnListener, error) {
 	if hostPort == 0 {
 		return nil, fmt.Errorf("forward: invalid host port: port must be at least 1")
 	}
 	if phonePort == 0 {
 		return nil, fmt.Errorf("forward: invalid target port: port must be at least 1")
 	}
-	golog.Info("start listening, forwarding to device", "module", logModule, "udid", device.Properties.SerialNumber, "hostPort", hostPort, "phonePort", phonePort)
-	l, err := net.Listen("tcp", fmt.Sprintf("0.0.0.0:%d", hostPort))
+	if listenAddr == "" {
+		listenAddr = "0.0.0.0"
+	}
+	golog.Info("start listening, forwarding to device", "module", logModule, "udid", device.Properties.SerialNumber, "listenAddr", listenAddr, "hostPort", hostPort, "phonePort", phonePort)
+	l, err := net.Listen("tcp", net.JoinHostPort(listenAddr, strconv.Itoa(int(hostPort))))
 	if err != nil {
 		return nil, fmt.Errorf("forward: failed listener with err: %w", err)
 	}
