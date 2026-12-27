@@ -218,3 +218,42 @@ func TestDecoder(t *testing.T) {
 		}
 	}
 }
+
+func TestReadMessage_UnknownTypeOneAndLZ4(t *testing.T) {
+	tests := []struct {
+		name        string
+		fixture     string
+		messageType dtx.MessageType
+	}{
+		{
+			name:        "UnknownTypeOne",
+			fixture:     "fixtures/unknown-d-h-h-message.bin",
+			messageType: dtx.UnknownTypeOne,
+		},
+		{
+			name:        "LZ4CompressedMessage",
+			fixture:     "fixtures/instruments-metrics-dtx.bin",
+			messageType: dtx.LZ4CompressedMessage,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			dat, err := os.ReadFile(tc.fixture)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			expectedMsg, remaining, err := dtx.DecodeNonBlocking(dat)
+			assert.NoError(t, err)
+			assert.Empty(t, remaining)
+
+			msg, err := dtx.ReadMessage(bufio.NewReader(bytes.NewReader(dat)))
+			if assert.NoError(t, err) {
+				assert.Equal(t, tc.messageType, msg.PayloadHeader.MessageType)
+				assert.Equal(t, expectedMsg.PayloadHeader, msg.PayloadHeader)
+				assert.Equal(t, expectedMsg.Payload, msg.Payload)
+			}
+		})
+	}
+}
