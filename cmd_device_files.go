@@ -15,14 +15,15 @@ import (
 )
 
 func runForwardCommand(ctx commandContext) {
+	listenAddr, _ := ctx.Args.String("--host")
 	mappings, _ := ctx.Args["--port"].([]string)
 	if len(mappings) > 0 {
-		startMultiForwarding(ctx.Device, mappings)
+		startMultiForwarding(ctx.Device, listenAddr, mappings)
 		return
 	}
 	hostPort, _ := ctx.Args.Int("<hostPort>")
 	targetPort, _ := ctx.Args.Int("<targetPort>")
-	startForwarding(ctx.Device, uint16(hostPort), uint16(targetPort))
+	startForwarding(ctx.Device, listenAddr, uint16(hostPort), uint16(targetPort))
 }
 
 func runFileCommand(ctx commandContext) {

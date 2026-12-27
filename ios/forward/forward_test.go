@@ -7,6 +7,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/danielpaulus/go-ios/ios"
 )
 
 // fakeDeviceConn adapts a net.Conn to the deviceRWConn interface so proxyConns
@@ -207,5 +209,86 @@ func TestForwardCloseLifecycle(t *testing.T) {
 	case <-accepted:
 	case <-time.After(5 * time.Second):
 		t.Fatal("connectionAccept did not exit after Close")
+	}
+}
+
+func reservePort(t *testing.T, host string) uint16 {
+	t.Helper()
+	l, err := net.Listen("tcp", net.JoinHostPort(host, "0"))
+	if err != nil {
+		t.Skipf("unable to listen on %s: %v", host, err)
+	}
+	port := uint16(l.Addr().(*net.TCPAddr).Port)
+	if err := l.Close(); err != nil {
+		t.Fatalf("close temp listener: %v", err)
+	}
+	return port
+}
+
+func TestForwardWithAddress_LoopbackAndDefault(t *testing.T) {
+	tests := []struct {
+		name            string
+		listenAddr      string
+		probeHost       string
+		wantIP          net.IP
+		wantUnspecified bool
+	}{
+		{
+			name:       "ipv4 loopback",
+			listenAddr: "127.0.0.1",
+			probeHost:  "127.0.0.1",
+			wantIP:     net.ParseIP("127.0.0.1"),
+		},
+		{
+			name:       "ipv6 loopback",
+			listenAddr: "::1",
+			probeHost:  "::1",
+			wantIP:     net.ParseIP("::1"),
+		},
+		{
+			name:            "empty defaults to wildcard",
+			listenAddr:      "",
+			probeHost:       "0.0.0.0",
+			wantUnspecified: true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			port := reservePort(t, tc.probeHost)
+			cl, err := ForwardWithAddress(ios.DeviceEntry{}, tc.listenAddr, port, 8100)
+			if err != nil {
+				t.Fatalf("ForwardWithAddress(%q, %d, 8100): %v", tc.listenAddr, port, err)
+			}
+			defer func() {
+				if err := cl.Close(); err != nil {
+					t.Errorf("close listener: %v", err)
+				}
+			}()
+
+			tcpAddr, ok := cl.listener.Addr().(*net.TCPAddr)
+			if !ok {
+				t.Fatalf("listener addr = %T, want *net.TCPAddr", cl.listener.Addr())
+			}
+			if tc.wantUnspecified {
+				if !tcpAddr.IP.IsUnspecified() {
+					t.Fatalf("listener IP = %v, want unspecified wildcard", tcpAddr.IP)
+				}
+			} else if !tcpAddr.IP.Equal(tc.wantIP) {
+				t.Fatalf("listener IP = %v, want %v", tcpAddr.IP, tc.wantIP)
+			}
+			if tcpAddr.Port != int(port) {
+				t.Fatalf("listener port = %d, want %d", tcpAddr.Port, port)
+			}
+		})
+	}
+}
+
+func TestForwardWithAddress_RejectsZeroPorts(t *testing.T) {
+	if _, err := ForwardWithAddress(ios.DeviceEntry{}, "127.0.0.1", 0, 8100); err == nil {
+		t.Fatal("expected error for hostPort == 0, got nil")
+	}
+	if _, err := ForwardWithAddress(ios.DeviceEntry{}, "127.0.0.1", 8100, 0); err == nil {
+		t.Fatal("expected error for phonePort == 0, got nil")
 	}
 }

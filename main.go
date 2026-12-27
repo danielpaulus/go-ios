@@ -92,7 +92,7 @@ Usage:
   ios file ls [--app=<bundleID> | --app-group=<groupID> | --crash | --temp] [--path=<path>] [options]
   ios file pull [--app=<bundleID> | --app-group=<groupID> | --crash | --temp] --remote=<remotePath> --local=<localPath> [options]
   ios file push [--app=<bundleID> | --app-group=<groupID> | --crash | --temp] --local=<localPath> --remote=<remotePath> [options]
-  ios forward [options] [<hostPort> <targetPort>] [--port=<mapping>]...
+  ios forward [options] [--host=<host>] [<hostPort> <targetPort>] [--port=<mapping>]...
   ios fsync [--app=bundleId] [options] (pull | push) --srcPath=<srcPath> --dstPath=<dstPath>
   ios fsync [--app=bundleId] [options] (rm [--r] | tree | mkdir) --path=<targetPath>
   ios hid button (home | volumeup | volumedown | lock | cameracontrol | action) [--hold=<ms>] [options]
@@ -298,8 +298,9 @@ The commands work as following:
                                                                   Upload file using RemoteXPC (iOS 17+).
                                                                   Requires tunnel. Preserves source file permissions.
 
-    ios forward [options] [<hostPort> <targetPort>] [--port=<mapping>]...
+    ios forward [options] [--host=<host>] [<hostPort> <targetPort>] [--port=<mapping>]...
                                                                   Forward TCP connections to device.
+                                                                  Use --host to set the listen address (default 0.0.0.0, e.g. 127.0.0.1 or ::1).
                                                                   Use --port for multiple ports: --port=8100:8100 --port=9191:9191
 
     ios fsync [--app=bundleId] [options] (pull | push) --srcPath=<srcPath> --dstPath=<dstPath>
@@ -1226,8 +1227,8 @@ func handleSetIconLayout(device ios.DeviceEntry, layoutFile string) {
 	fmt.Println(convertToJSONString("ok"))
 }
 
-func startForwarding(device ios.DeviceEntry, hostPort uint16, targetPort uint16) {
-	cl, err := forward.Forward(device, hostPort, targetPort)
+func startForwarding(device ios.DeviceEntry, listenAddr string, hostPort uint16, targetPort uint16) {
+	cl, err := forward.ForwardWithAddress(device, listenAddr, hostPort, targetPort)
 	exitIfError("failed to forward port", err)
 	defer stopForwarding(cl)
 	c := make(chan os.Signal, 1)
@@ -1242,7 +1243,7 @@ func stopForwarding(cl *forward.ConnListener) {
 	}
 }
 
-func startMultiForwarding(device ios.DeviceEntry, mappings []string) {
+func startMultiForwarding(device ios.DeviceEntry, listenAddr string, mappings []string) {
 	var listeners []*forward.ConnListener
 
 	closeAllListeners := func() {
@@ -1268,7 +1269,7 @@ func startMultiForwarding(device ios.DeviceEntry, mappings []string) {
 			exitIfError("invalid target port", err)
 		}
 
-		cl, err := forward.Forward(device, uint16(hostPort), uint16(targetPort))
+		cl, err := forward.ForwardWithAddress(device, listenAddr, uint16(hostPort), uint16(targetPort))
 		if err != nil {
 			closeAllListeners()
 			exitIfError(fmt.Sprintf("failed to forward %d:%d", hostPort, targetPort), err)

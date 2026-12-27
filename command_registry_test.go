@@ -180,3 +180,83 @@ func TestNeedsAutomaticTunnelInfo(t *testing.T) {
 		})
 	}
 }
+
+func TestForwardCommandHostFlagParsing(t *testing.T) {
+	testCases := []struct {
+		name           string
+		argv           []string
+		wantHost       string
+		wantHostPort   int
+		wantTargetPort int
+		wantPorts      []string
+	}{
+		{
+			name:           "single port default host",
+			argv:           []string{"forward", "8100", "8100"},
+			wantHost:       "",
+			wantHostPort:   8100,
+			wantTargetPort: 8100,
+		},
+		{
+			name:           "single port ipv4 loopback host",
+			argv:           []string{"forward", "--host=127.0.0.1", "8100", "8100"},
+			wantHost:       "127.0.0.1",
+			wantHostPort:   8100,
+			wantTargetPort: 8100,
+		},
+		{
+			name:           "single port ipv6 loopback host after ports",
+			argv:           []string{"forward", "8100", "8100", "--host=::1"},
+			wantHost:       "::1",
+			wantHostPort:   8100,
+			wantTargetPort: 8100,
+		},
+		{
+			name:      "multi port with host and global udid",
+			argv:      []string{"forward", "--udid=abc", "--host=127.0.0.1", "--port=8100:8100", "--port=9191:9191"},
+			wantHost:  "127.0.0.1",
+			wantPorts: []string{"8100:8100", "9191:9191"},
+		},
+		{
+			name:           "host flag does not collide with global rsd address",
+			argv:           []string{"forward", "--address=fd00::1", "--host=127.0.0.1", "8100", "8100"},
+			wantHost:       "127.0.0.1",
+			wantHostPort:   8100,
+			wantTargetPort: 8100,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			args := parseCLIArgs(t, tc.argv...)
+			if got := dispatchedCommand(t, tc.argv...); got != "device:forward" {
+				t.Fatalf("dispatchedCommand(%v) = %q, want device:forward", tc.argv, got)
+			}
+			host, _ := args.String("--host")
+			if host != tc.wantHost {
+				t.Fatalf("--host = %q, want %q", host, tc.wantHost)
+			}
+			if tc.wantHostPort != 0 {
+				hp, err := args.Int("<hostPort>")
+				if err != nil || hp != tc.wantHostPort {
+					t.Fatalf("<hostPort> = (%d, %v), want (%d, nil)", hp, err, tc.wantHostPort)
+				}
+				tp, err := args.Int("<targetPort>")
+				if err != nil || tp != tc.wantTargetPort {
+					t.Fatalf("<targetPort> = (%d, %v), want (%d, nil)", tp, err, tc.wantTargetPort)
+				}
+			}
+			if len(tc.wantPorts) > 0 {
+				ports, _ := args["--port"].([]string)
+				if len(ports) != len(tc.wantPorts) {
+					t.Fatalf("--port = %#v, want %#v", ports, tc.wantPorts)
+				}
+				for i := range tc.wantPorts {
+					if ports[i] != tc.wantPorts[i] {
+						t.Fatalf("--port[%d] = %q, want %q", i, ports[i], tc.wantPorts[i])
+					}
+				}
+			}
+		})
+	}
+}

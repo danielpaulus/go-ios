@@ -100,7 +100,7 @@ commands:
     usage: ios file push [--app=<bundleID> | --app-group=<groupID> | --crash | --temp] --local=<localPath> --remote=<remotePath> [options]
     summary: Push file to device.
   - path: forward
-    usage: ios forward [options] [<hostPort> <targetPort>] [--port=<mapping>]...
+    usage: ios forward [options] [--host=<host>] [<hostPort> <targetPort>] [--port=<mapping>]...
     summary: Forward host port to device.
   - path: fsync
     usage: ios fsync [--app=bundleId] [options] (pull | push | rm [--r] | tree | mkdir) --srcPath=<srcPath> --dstPath=<dstPath> --path=<targetPath>
