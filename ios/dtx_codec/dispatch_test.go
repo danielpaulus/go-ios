@@ -85,3 +85,28 @@ func TestDispatch_OutputReceived_WrongArgumentType_NoPanic(t *testing.T) {
 		dispatcher.Dispatch(msg)
 	})
 }
+
+type recordingDispatcher struct {
+	messages []dtx.Message
+}
+
+func (r *recordingDispatcher) Dispatch(msg dtx.Message) {
+	r.messages = append(r.messages, msg)
+}
+
+func TestDispatch_GlobalForwardsLZ4CompressedMessage(t *testing.T) {
+	recorder := &recordingDispatcher{}
+	conn := &dtx.Connection{MessageDispatcher: recorder}
+	dispatcher := dtx.NewGlobalDispatcher(make(chan dtx.Message, 1), conn)
+
+	msg := dtx.Message{
+		PayloadHeader: dtx.PayloadHeader{MessageType: dtx.LZ4CompressedMessage},
+		Payload:       []interface{}{[]byte("bv41-payload")},
+	}
+	dispatcher.Dispatch(msg)
+
+	if assert.Len(t, recorder.messages, 1) {
+		assert.Equal(t, dtx.LZ4CompressedMessage, recorder.messages[0].PayloadHeader.MessageType)
+		assert.Equal(t, msg.Payload, recorder.messages[0].Payload)
+	}
+}

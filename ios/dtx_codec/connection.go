@@ -162,7 +162,7 @@ func (g GlobalDispatcher) Dispatch(msg Message) {
 	// pushes are only trace-logged above and then silently dropped, so a
 	// connection-level MessageDispatcher registered for this purpose never sees
 	// them.
-	if msg.PayloadHeader.MessageType == UnknownTypeOne || msg.PayloadHeader.MessageType == ResponseWithReturnValueInPayload || msg.PayloadHeader.MessageType == Methodinvocation {
+	if msg.PayloadHeader.MessageType == UnknownTypeOne || msg.PayloadHeader.MessageType == ResponseWithReturnValueInPayload || msg.PayloadHeader.MessageType == Methodinvocation || msg.PayloadHeader.MessageType == LZ4CompressedMessage {
 		g.dtxConnection.Dispatch(msg)
 	}
 }
