@@ -6,6 +6,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/danielpaulus/go-ios/ios"
@@ -14,6 +15,14 @@ import (
 	"github.com/danielpaulus/go-ios/ios/house_arrest"
 )
 
+func parseForwardPort(raw string) (uint16, error) {
+	port, err := strconv.ParseUint(raw, 10, 16)
+	if err != nil || port == 0 {
+		return 0, fmt.Errorf("invalid port %q: must be between 1 and 65535", raw)
+	}
+	return uint16(port), nil
+}
+
 func runForwardCommand(ctx commandContext) {
 	listenAddr, _ := ctx.Args.String("--host")
 	mappings, _ := ctx.Args["--port"].([]string)
@@ -21,9 +30,13 @@ func runForwardCommand(ctx commandContext) {
 		startMultiForwarding(ctx.Device, listenAddr, mappings)
 		return
 	}
-	hostPort, _ := ctx.Args.Int("<hostPort>")
-	targetPort, _ := ctx.Args.Int("<targetPort>")
-	startForwarding(ctx.Device, listenAddr, uint16(hostPort), uint16(targetPort))
+	hostPortRaw, _ := ctx.Args.String("<hostPort>")
+	targetPortRaw, _ := ctx.Args.String("<targetPort>")
+	hostPort, err := parseForwardPort(hostPortRaw)
+	exitIfError("invalid host port", err)
+	targetPort, err := parseForwardPort(targetPortRaw)
+	exitIfError("invalid target port", err)
+	startForwarding(ctx.Device, listenAddr, hostPort, targetPort)
 }
 
 func runFileCommand(ctx commandContext) {
