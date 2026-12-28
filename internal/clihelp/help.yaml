@@ -183,6 +183,9 @@ commands:
   - path: pair
     usage: ios pair [--p12file=<orgid>] [--password=<p12password>] [options]
     summary: Pair host with device.
+  - path: parts
+    usage: ios parts [options]
+    summary: Part serial numbers and self-checks.
   - path: pcap
     usage: ios pcap [options] [--pid=<processID>] [--process=<processName>]
     summary: Capture network packets.
