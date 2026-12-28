@@ -323,3 +323,47 @@ func TestParseXCTestRunFormatV2ThrowsErrorEmptyTestConfigurations(t *testing.T) 
 	// Assert the Error Message
 	assert.Equal(t, "The .xctestrun file you provided does not contain any test configurations. Please check your test setup and ensure it includes at least one test configuration.", err.Error(), "Error Message mismatch")
 }
+
+func TestSelectConfigurations(t *testing.T) {
+	only := func(names ...string) XCTestRunOptions { return XCTestRunOptions{OnlyTestConfigurations: names} }
+	skip := func(names ...string) XCTestRunOptions { return XCTestRunOptions{SkipTestConfigurations: names} }
+	both := func(only, skip string) XCTestRunOptions {
+		return XCTestRunOptions{OnlyTestConfigurations: []string{only}, SkipTestConfigurations: []string{skip}}
+	}
+
+	tests := []struct {
+		name     string
+		file     string
+		options  XCTestRunOptions
+		expected []string
+		err      string
+	}{
+		{name: "no options run everything", file: "testdata/format_version_2_multiple.xctestrun", expected: []string{"TestCounterApp_1", "TestDuplicateApp_2"}},
+		{name: "only one", file: "testdata/format_version_2_multiple.xctestrun", options: only("TestDuplicateApp_2"), expected: []string{"TestDuplicateApp_2"}},
+		{name: "only both keeps file order", file: "testdata/format_version_2_multiple.xctestrun", options: only("TestDuplicateApp_2", "TestCounterApp_1"), expected: []string{"TestCounterApp_1", "TestDuplicateApp_2"}},
+		{name: "only repeated name", file: "testdata/format_version_2_multiple.xctestrun", options: only("TestCounterApp_1", "TestCounterApp_1"), expected: []string{"TestCounterApp_1"}},
+		{name: "only unknown fails", file: "testdata/format_version_2_multiple.xctestrun", options: only("Nope"), err: "test configuration \"Nope\" isn't defined in the xctestrun file, it defines: TestCounterApp_1, TestDuplicateApp_2"},
+		{name: "skip one", file: "testdata/format_version_2_multiple.xctestrun", options: skip("TestCounterApp_1"), expected: []string{"TestDuplicateApp_2"}},
+		{name: "skip unknown is ignored", file: "testdata/format_version_2_multiple.xctestrun", options: skip("Nope"), expected: []string{"TestCounterApp_1", "TestDuplicateApp_2"}},
+		{name: "skip all fails", file: "testdata/format_version_2_multiple.xctestrun", options: skip("TestCounterApp_1", "TestDuplicateApp_2"), err: "there are no test configurations left to run"},
+		{name: "only and skip different names", file: "testdata/format_version_2_multiple.xctestrun", options: both("TestCounterApp_1", "TestDuplicateApp_2"), expected: []string{"TestCounterApp_1"}},
+		{name: "only both and skip one", file: "testdata/format_version_2_multiple.xctestrun", options: XCTestRunOptions{OnlyTestConfigurations: []string{"TestCounterApp_1", "TestDuplicateApp_2"}, SkipTestConfigurations: []string{"TestDuplicateApp_2"}}, expected: []string{"TestCounterApp_1"}},
+		{name: "only and skip same name, skip wins", file: "testdata/format_version_2_multiple.xctestrun", options: both("TestCounterApp_1", "TestCounterApp_1"), err: "there are no test configurations left to run"},
+		{name: "format version 1 ignores the options", file: "testdata/format_version_1.xctestrun", options: both("Nope", "Nope"), expected: []string{""}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			configurations, err := parseSelectedConfigurations(test.file, test.options)
+			if test.err != "" {
+				assert.EqualError(t, err, test.err)
+				return
+			}
+			assert.NoError(t, err)
+			var names []string
+			for _, configuration := range configurations {
+				names = append(names, configuration.Name)
+			}
+			assert.Equal(t, test.expected, names)
+		})
+	}
+}
