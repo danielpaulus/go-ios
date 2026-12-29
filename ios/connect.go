@@ -89,6 +89,12 @@ func (muxConn *UsbMuxConnection) ConnectLockdown(deviceID int) (*LockDownConnect
 }
 
 func ConnectToService(device DeviceEntry, serviceName string) (DeviceConnectionInterface, error) {
+	// With a tunnel, a lockdown service is reached through its shim on the tunnel, as Xcode
+	// does: over the network the device starts the service for a lockdown request but
+	// closes the connection to it.
+	if shim, ok := shimServiceFor(device, serviceName); ok {
+		return ConnectToShimService(device, shim)
+	}
 	startServiceResponse, err := StartService(device, serviceName)
 	if err != nil {
 		return nil, err
@@ -415,4 +421,17 @@ func HttpApiHost() string {
 		return defaultHttpApiHost
 	}
 	return host
+}
+
+// shimServiceFor names the RSD shim that serves the lockdown service serviceName, when the
+// device has a tunnel and RSD lists one.
+func shimServiceFor(device DeviceEntry, serviceName string) (string, bool) {
+	if !device.SupportsRsd() {
+		return "", false
+	}
+	shim := serviceName + ".shim.remote"
+	if device.Rsd.GetPort(shim) == 0 {
+		return "", false
+	}
+	return shim, true
 }
