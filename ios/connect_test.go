@@ -81,3 +81,30 @@ func TestDialTunnelTCPWithTimeoutFailsFast(t *testing.T) {
 		t.Skipf("environment did not blackhole 192.0.2.1, got: %v", err)
 	}
 }
+
+func TestShimServiceFor(t *testing.T) {
+	tunnelled := DeviceEntry{
+		Address: "fd00::1",
+		Rsd: RsdHandshakeResponse{
+			Services: map[string]RsdServiceEntry{
+				"com.apple.mobile.installation_proxy.shim.remote": {Port: 50123},
+			},
+		},
+	}
+
+	t.Run("a service with a shim on the tunnel goes through it", func(t *testing.T) {
+		shim, ok := shimServiceFor(tunnelled, "com.apple.mobile.installation_proxy")
+		assert.True(t, ok)
+		assert.Equal(t, "com.apple.mobile.installation_proxy.shim.remote", shim)
+	})
+
+	t.Run("a service without a shim stays on lockdown", func(t *testing.T) {
+		_, ok := shimServiceFor(tunnelled, "com.apple.internal.devicecompute.CoreDeviceProxy")
+		assert.False(t, ok)
+	})
+
+	t.Run("a device without a tunnel stays on lockdown", func(t *testing.T) {
+		_, ok := shimServiceFor(DeviceEntry{}, "com.apple.mobile.installation_proxy")
+		assert.False(t, ok)
+	})
+}
