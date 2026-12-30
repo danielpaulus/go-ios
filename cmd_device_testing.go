@@ -69,15 +69,12 @@ func runTestCommand(ctx commandContext) {
 	}
 
 	testResults, err := testmanagerd.RunTestWithConfig(context.TODO(), config)
-	if err != nil {
-		slog.Info("Failed running Xcuitest", "error", err)
-	}
-
 	fmt.Println(convertToJSONString(testResults))
 
 	if junitOutput, junitOutputErr := ctx.Args.String("--junit-output"); junitOutputErr == nil {
 		writeJUnitReport(junitOutput, testResults)
 	}
+	exitIfError("Failed running Xcuitest", err)
 }
 
 func runXCTestCommand(ctx commandContext) {
